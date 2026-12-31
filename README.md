@@ -6,6 +6,10 @@
 
 ![Safha AI screenshot](assets/screenshot.png)
 
+## Overview
+
+Safha AI is a full stack Retrieval Augmented Generation (RAG) application that helps students study from their own material. Each answer is grounded in the uploaded document and linked to the page it came from, so it can be verified.
+
 ## Features
 
 * PDF upload with a separate index for each document
@@ -20,9 +24,28 @@
 3. The closest chunks for a question are sent to `openai/gpt-oss-20b` on Groq.
 4. The answer is shown with the pages it cites.
 
-## Tech stack
+## Architecture
 
-Next.js, TypeScript, Tailwind CSS, FastAPI, ChromaDB, Groq
+```
+Next.js UI  →  FastAPI  →  ChromaDB (retrieval)  →  Groq LLM  →  cited answer
+```
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js, TypeScript, Tailwind CSS, Framer Motion |
+| Backend | FastAPI, Python |
+| Retrieval | ChromaDB, all MiniLM L6 v2 embeddings |
+| Generation | `openai/gpt-oss-20b` on Groq |
+
+## API
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Server status |
+| GET | `/documents` | List documents |
+| POST | `/documents` | Upload and index a PDF |
+| DELETE | `/documents/{id}` | Delete a document |
+| POST | `/chat` | Ask a question, get an answer with sources |
 
 ## Run locally (Windows)
 
@@ -59,6 +82,17 @@ Open http://localhost:3000. API docs are at http://localhost:8000/docs.
 * MCQs, summaries and flashcards
 * Deployment with separate data for each user
 
-## Author
+## About the author
 
-[Muzammil Zulfiqar](https://muzammilzulfiqar.vercel.app), BS Artificial Intelligence student
+**Muzammil Zulfiqar**
+
+BS Artificial Intelligence student at the University of Science and Technology Bannu, Pakistan. Microsoft Student Ambassador. Completed a Machine Learning Engineer Internship at FlyRank.ai (remote, July to September 2026).
+
+| | |
+|---|---|
+| Portfolio | [muzammilzulfiqar.vercel.app](https://muzammilzulfiqar.vercel.app) |
+| GitHub | [muzammil-12345](https://github.com/muzammil-12345) |
+| LinkedIn | [Muzammil Zulfiqar](https://linkedin.com/in/muzammil-zulfiqar-895660375) |
+| Email | muzammilzulfi01@gmail.com |
+
+Feedback and suggestions are welcome. If you find this project useful, please consider giving it a star.
