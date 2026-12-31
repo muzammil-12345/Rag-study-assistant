@@ -50,11 +50,13 @@ export default function Home() {
   const [uploading, setUploading] = useState(false);
   const [toast, setToast] = useState("");
   const [menu, setMenu] = useState(false);
+  const [search, setSearch] = useState("");
   const [panel, setPanel] = useState<{ sources: Source[]; page: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const active = docs.find((d) => d.id === activeId);
+  const unit = !active || active.name.toLowerCase().endsWith(".pdf") ? "Page" : "Section";
   const messages = activeId ? (chats[activeId] ?? []) : [];
   const fail = (error: unknown) => setToast(error instanceof Error ? error.message : "Something went wrong.");
 
@@ -149,7 +151,7 @@ export default function Home() {
         upload(e.dataTransfer.files[0]);
       }}
     >
-      <input ref={fileRef} type="file" accept=".pdf" hidden onChange={(e) => upload(e.target.files?.[0])} />
+      <input ref={fileRef} type="file" accept=".pdf,.docx,.txt" hidden onChange={(e) => upload(e.target.files?.[0])} />
 
       <aside className={`${menu ? "flex" : "hidden"} fixed inset-y-0 left-0 z-20 w-72 flex-col border-r border-white/10 bg-[#111118] p-4 md:static md:flex`}>
         <div className="mb-5 flex items-center gap-2 text-xl font-bold">
@@ -159,12 +161,15 @@ export default function Home() {
           </button>
         </div>
         <button onClick={() => fileRef.current?.click()} disabled={uploading} className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 py-2.5 font-medium transition hover:bg-violet-500 disabled:opacity-60">
-          <Upload size={16} /> {uploading ? "Processing..." : "Upload PDF"}
+          <Upload size={16} /> {uploading ? "Processing..." : "Upload file"}
         </button>
         <p className="mb-2 mt-6 text-xs uppercase tracking-wider text-zinc-500">My documents</p>
         <div className="flex-1 space-y-1 overflow-y-auto">
           {uploading && <div className="h-12 animate-pulse rounded-lg bg-white/5" />}
-          {docs.map((doc) => (
+          {docs.length > 0 && (
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search documents" aria-label="Search documents" className="mb-2 w-full rounded-lg border border-white/10 bg-transparent px-3 py-1.5 text-sm outline-none focus:border-violet-500" />
+          )}
+          {docs.filter((d) => d.name.toLowerCase().includes(search.toLowerCase())).map((doc) => (
             <div key={doc.id} className={`flex items-center gap-2 rounded-lg border px-2 py-2 ${doc.id === activeId ? "border-violet-500/50 bg-violet-500/10" : "border-transparent hover:bg-white/5"}`}>
               <button onClick={() => open(doc.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                 <FileText size={16} className="shrink-0 text-violet-400" />
@@ -208,7 +213,7 @@ export default function Home() {
                     ))
                   ) : (
                     <button onClick={() => fileRef.current?.click()} className="rounded-xl border border-dashed border-white/20 px-8 py-5 text-sm text-zinc-300 hover:border-violet-500">
-                      Drop a PDF here or click to upload
+                      Drop a PDF, DOCX or TXT here, or click to upload
                     </button>
                   )}
                 </div>
@@ -221,12 +226,12 @@ export default function Home() {
               ) : (
                 <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
                   <div className="space-y-3 leading-7 [&_code]:rounded [&_code]:bg-white/10 [&_code]:px-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-black [&_pre]:p-3 [&_ul]:list-disc [&_ul]:pl-5">
-                    <ReactMarkdown>{m.text}</ReactMarkdown>
+                    <ReactMarkdown>{unit === "Page" ? m.text : m.text.replace(/\bpage(s?)\b/gi, "section$1")}</ReactMarkdown>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     {citedPages(m).map((page) => (
                       <button key={page} onClick={() => setPanel({ sources: m.sources!, page })} className="rounded-full border border-violet-500/40 px-3 py-0.5 text-xs text-violet-300 hover:bg-violet-500/20">
-                        Page {page}
+                        {unit} {page}
                       </button>
                     ))}
                     <button className={iconButton} aria-label="Copy answer" onClick={() => navigator.clipboard.writeText(m.text).then(() => setToast("Copied."))}>
@@ -285,7 +290,7 @@ export default function Home() {
           </div>
           {panel.sources.map((s, i) => (
             <div key={i} className={`mb-3 rounded-xl border p-3 ${s.page === panel.page ? "border-violet-500 bg-violet-500/10" : "border-white/10"}`}>
-              <p className="mb-1 text-xs font-medium text-violet-300">Page {s.page}</p>
+              <p className="mb-1 text-xs font-medium text-violet-300">{unit} {s.page}</p>
               <p className="text-sm text-zinc-300">{s.text}</p>
             </div>
           ))}

@@ -4,6 +4,7 @@ import uuid
 from pathlib import Path
 
 import chromadb
+from docx import Document
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -38,6 +39,28 @@ class ChatRequest(BaseModel):
 
     document_id: str
     question: str = Field(min_length=1, max_length=1000)
+
+
+def read_pages(filename, data):
+    """Return the text of a file as numbered pages (sections for DOCX and TXT)."""
+    if filename.lower().endswith(".pdf"):
+        return load_pdf(io.BytesIO(data))
+    try:
+        if filename.lower().endswith(".docx"):
+            document = Document(io.BytesIO(data))
+            lines = [p.text for p in document.paragraphs]
+            lines += [c.text for t in document.tables for r in t.rows for c in r.cells]
+            text = "\n".join(lines)
+        else:
+            text = data.decode("utf-8-sig", errors="replace")
+    except Exception as error:
+        print(f"Error while reading file: {error}")
+        return []
+    text = " ".join(text.split())
+    return [
+        {"page": number, "text": text[start : start + 1500]}
+        for number, start in enumerate(range(0, len(text), 1500), start=1)
+    ]
 
 
 def get_collection(document_id):
@@ -79,17 +102,17 @@ def list_documents():
 
 @app.post("/documents", status_code=201)
 def upload_document(file: UploadFile = File(...)):
-    """Index an uploaded PDF in its own collection."""
-    if not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(400, "Only PDF files are supported.")
+    """Index an uploaded PDF, DOCX or TXT file in its own collection."""
+    if not file.filename.lower().endswith((".pdf", ".docx", ".txt")):
+        raise HTTPException(400, "Only PDF, DOCX and TXT files are supported.")
     data = file.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "File is larger than 10 MB.")
 
     print(f"Indexing {file.filename}...")
-    chunks = process_pages(load_pdf(io.BytesIO(data)))
+    chunks = process_pages(read_pages(file.filename, data))
     if not chunks:
-        raise HTTPException(422, "No text found. The PDF may be scanned or broken.")
+        raise HTTPException(422, "No text found. The file may be empty, scanned or broken.")
 
     collection = database.create_collection(
         PREFIX + uuid.uuid4().hex,
