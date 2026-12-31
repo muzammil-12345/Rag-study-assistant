@@ -2,24 +2,31 @@
 
 # Safha AI
 
-**Every answer, with its page.** Upload your study notes as a PDF, ask questions and get answers with page citations. "Safha" means "page" in Urdu.
+**Every answer, with its page.** Upload your study notes, ask questions and get answers with citations. "Safha" means "page" in Urdu.
 
-![Safha AI screenshot](assets/screenshot.png)
+![Chat with page citations](assets/Screenshot3.png)
+
+| Welcome screen | Summary |
+|---|---|
+| ![Welcome screen](assets/Screenshot2.png) | ![Summary](assets/Screenshot5.png) |
+| **MCQs** | **Flashcards** |
+| ![MCQs](assets/Screenshot6.png) | ![Flashcards](assets/Screenshot4.png) |
 
 ## Overview
 
-Safha AI is a full stack Retrieval Augmented Generation (RAG) application that helps students study from their own material. Each answer is grounded in the uploaded document and linked to the page it came from, so it can be verified.
+Safha AI is a full stack Retrieval Augmented Generation (RAG) application that helps students study from their own material. Each answer is grounded in the uploaded document and linked to its source, so it can be verified.
 
 ## Features
 
-* PDF upload with a separate index for each document
+* PDF, DOCX and TXT upload with a separate index for each document
+* Document search, summaries, MCQs and flashcards
 * Answers based only on your notes, with a "not found" reply otherwise
-* Clickable page citations that open the source text
+* Clickable citations that open the source text
 * Chat history saved in your browser, copy and regenerate buttons
 
 ## How it works
 
-1. The PDF text is split into overlapping chunks that keep their page numbers.
+1. The document text is split into overlapping chunks that keep their page or section numbers.
 2. Chunks are embedded with all MiniLM L6 v2 and stored in ChromaDB.
 3. The closest chunks for a question are sent to `openai/gpt-oss-20b` on Groq.
 4. The answer is shown with the pages it cites.
@@ -43,9 +50,10 @@ Next.js UI  →  FastAPI  →  ChromaDB (retrieval)  →  Groq LLM  →  cited a
 |---|---|---|
 | GET | `/health` | Server status |
 | GET | `/documents` | List documents |
-| POST | `/documents` | Upload and index a PDF |
+| POST | `/documents` | Upload and index a PDF, DOCX or TXT file |
 | DELETE | `/documents/{id}` | Delete a document |
 | POST | `/chat` | Ask a question, get an answer with sources |
+| POST | `/study` | Create a summary, MCQs or flashcards |
 
 ## Run locally (Windows)
 
@@ -73,13 +81,13 @@ Open http://localhost:3000. API docs are at http://localhost:8000/docs.
 
 ## Current limitations
 
-* PDF only, and scanned PDFs are not supported
+* Scanned PDFs are not supported
+* DOCX and TXT cite sections instead of pages
 * No user accounts, so it is meant for local use
 
 ## Roadmap
 
-* DOCX and TXT upload
-* MCQs, summaries and flashcards
+* Revision notes and concept explanations
 * Deployment with separate data for each user
 
 ## About the author
@@ -88,7 +96,7 @@ Open http://localhost:3000. API docs are at http://localhost:8000/docs.
 
 BS Artificial Intelligence student at the University of Science and Technology Bannu, Pakistan. Microsoft Student Ambassador. Completed a Machine Learning Engineer Internship at FlyRank.ai (remote, July to September 2026).
 
-| | |
+| Profile | Link |
 |---|---|
 | Portfolio | [muzammilzulfiqar.vercel.app](https://muzammilzulfiqar.vercel.app) |
 | GitHub | [muzammil-12345](https://github.com/muzammil-12345) |
