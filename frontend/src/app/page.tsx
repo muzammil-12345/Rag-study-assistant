@@ -8,6 +8,8 @@ import ReactMarkdown from "react-markdown";
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const SUGGESTIONS = ["Summarize the main ideas", "What are the key terms?", "Explain the hardest concept simply"];
 
+const TOOLS: Record<string, string> = { "Make a summary": "summary", "Generate MCQs": "mcqs", "Create flashcards": "flashcards" };
+
 type Doc = { id: string; name: string; size: number; chunks: number };
 type Source = { page: number; text: string };
 type Message = { role: "user" | "assistant"; text: string; sources?: Source[] };
@@ -121,15 +123,15 @@ export default function Home() {
     const next: Message[] = [...history, { role: "user", text: question }];
     setChats((all) => ({ ...all, [id]: next }));
     try {
-      const data = await request<{ answer: string; sources: Source[] }>("/chat", {
+      const data = await request<{ answer: string; sources: Source[] }>(TOOLS[question] ? "/study" : "/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ document_id: id, question }),
+        body: JSON.stringify({ document_id: id, question, tool: TOOLS[question] }),
       });
       setChats((all) => ({ ...all, [id]: [...next, { role: "assistant", text: data.answer, sources: data.sources }] }));
     } catch (error) {
       setChats((all) => ({ ...all, [id]: history }));
-      setInput(question);
+      if (!TOOLS[question]) setInput(question);
       fail(error);
     } finally {
       setBusy(null);
@@ -248,6 +250,16 @@ export default function Home() {
             <div ref={endRef} />
           </div>
         </div>
+
+        {active && (
+          <div className="mx-auto mb-2 flex w-[calc(100%-2rem)] max-w-2xl flex-wrap gap-2">
+            {Object.keys(TOOLS).map((label) => (
+              <button key={label} disabled={!!busy} onClick={() => ask(label)} className="rounded-full border border-white/10 px-3 py-1 text-xs text-zinc-300 hover:border-violet-500 disabled:opacity-40">
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         <form
           onSubmit={(e) => {

@@ -16,6 +16,12 @@ from search import DB_PATH  # noqa: E402
 
 PREFIX = "doc_"
 MAX_BYTES = 10 * 1024 * 1024
+MAX_STUDY_CHARS = 12000
+TOOLS = {
+    "summary": "Write a short summary as bullet points.",
+    "mcqs": "Write 5 multiple choice questions with options A to D as a list. Put an answer key at the end.",
+    "flashcards": "Write 8 flashcards as a numbered list, each with Q and A on separate lines.",
+}
 
 app = FastAPI(title="Safha AI API")
 app.add_middleware(
@@ -141,3 +147,55 @@ def chat(request: ChatRequest):
         print(f"Model call failed: {error}")
         raise HTTPException(502, "The AI model did not respond. Try again.")
     return {"answer": response.choices[0].message.content, "sources": sources}
+
+
+class StudyRequest(BaseModel):
+    """A study tool to run on one document."""
+
+    document_id: str
+    tool: str
+
+
+@app.post("/study")
+def study(request: StudyRequest):
+    """Create a summary, MCQs or flashcards from a document."""
+    if request.tool not in TOOLS:
+        raise HTTPException(400, "Unknown study tool.")
+    collection = get_collection(request.document_id)
+    client = load_client()
+    if client is None:
+        raise HTTPException(500, "GROQ_API_KEY is missing.")
+
+    data = collection.get()
+    rows = sorted(
+        zip(data["ids"], data["metadatas"], data["documents"]),
+        key=lambda row: int(row[0]),
+    )
+    sources, used = [], 0
+    for _, meta, text in rows:
+        if used + len(text) > MAX_STUDY_CHARS:
+            break
+        sources.append({"page": meta["page"], "text": text})
+        used += len(text)
+    context = "\n\n".join(f"[page {s['page']}] {s['text']}" for s in sources)
+    prompt = (
+        "You are a study assistant. Use ONLY the notes given. "
+        "Cite pages like (page 2). Do not use tables. Answer in English."
+    )
+    try:
+        response = client.chat.completions.create(
+            model=MODEL,
+            temperature=0.3,
+            messages=[
+                {"role": "system", "content": prompt},
+                {"role": "user", "content": f"{TOOLS[request.tool]}\n\nNotes:\n{context}"},
+            ],
+        )
+    except Exception as error:
+        print(f"Model call failed: {error}")
+        raise HTTPException(502, "The AI model did not respond. Try again.")
+    answer = response.choices[0].message.content
+    if len(sources) < len(rows):
+        last = sources[-1]["page"] if sources else 0
+        answer += f"\n\n*Note: this document is long, so only the text up to page {last} was used.*"
+    return {"answer": answer, "sources": sources}
