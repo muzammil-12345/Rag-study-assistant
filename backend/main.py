@@ -1,11 +1,12 @@
 import io
+import os
 import sys
 import uuid
 from pathlib import Path
 
 import chromadb
 from docx import Document
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -27,7 +28,7 @@ TOOLS = {
 app = FastAPI(title="Safha AI API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -63,13 +64,21 @@ def read_pages(filename, data):
     ]
 
 
-def get_collection(document_id):
-    """Return the collection of a document or raise 404."""
+def get_session(x_session_id: str = Header(min_length=16, max_length=64)):
+    """Return the random ID that the browser sends to identify itself."""
+    return x_session_id
+
+
+def get_collection(document_id, session):
+    """Return a document of this session or raise 404."""
     try:
-        return database.get_collection(PREFIX + document_id)
+        collection = database.get_collection(PREFIX + document_id)
     except Exception as error:
         print(f"Document lookup failed: {error}")
         raise HTTPException(404, "Document not found.")
+    if collection.metadata.get("owner") != session:
+        raise HTTPException(404, "Document not found.")
+    return collection
 
 
 def describe(collection):
@@ -90,18 +99,15 @@ def health():
 
 
 @app.get("/documents")
-def list_documents():
-    """List all uploaded documents."""
+def list_documents(session: str = Depends(get_session)):
+    """List the documents of this session."""
     names = [getattr(item, "name", item) for item in database.list_collections()]
-    return [
-        describe(database.get_collection(name))
-        for name in names
-        if name.startswith(PREFIX)
-    ]
+    collections = [database.get_collection(n) for n in names if n.startswith(PREFIX)]
+    return [describe(c) for c in collections if c.metadata.get("owner") == session]
 
 
 @app.post("/documents", status_code=201)
-def upload_document(file: UploadFile = File(...)):
+def upload_document(file: UploadFile = File(...), session: str = Depends(get_session)):
     """Index an uploaded PDF, DOCX or TXT file in its own collection."""
     if not file.filename.lower().endswith((".pdf", ".docx", ".txt")):
         raise HTTPException(400, "Only PDF, DOCX and TXT files are supported.")
@@ -116,7 +122,7 @@ def upload_document(file: UploadFile = File(...)):
 
     collection = database.create_collection(
         PREFIX + uuid.uuid4().hex,
-        metadata={"hnsw:space": "cosine", "name": file.filename, "size": len(data)},
+        metadata={"hnsw:space": "cosine", "name": file.filename, "size": len(data), "owner": session},
     )
     try:
         collection.add(
@@ -132,16 +138,16 @@ def upload_document(file: UploadFile = File(...)):
 
 
 @app.delete("/documents/{document_id}")
-def delete_document(document_id: str):
+def delete_document(document_id: str, session: str = Depends(get_session)):
     """Delete a document and its chunks."""
-    database.delete_collection(get_collection(document_id).name)
+    database.delete_collection(get_collection(document_id, session).name)
     return {"deleted": document_id}
 
 
 @app.post("/chat")
-def chat(request: ChatRequest):
+def chat(request: ChatRequest, session: str = Depends(get_session)):
     """Answer a question and return the source chunks."""
-    collection = get_collection(request.document_id)
+    collection = get_collection(request.document_id, session)
     client = load_client()
     if client is None:
         raise HTTPException(500, "GROQ_API_KEY is missing.")
@@ -180,11 +186,11 @@ class StudyRequest(BaseModel):
 
 
 @app.post("/study")
-def study(request: StudyRequest):
+def study(request: StudyRequest, session: str = Depends(get_session)):
     """Create a summary, MCQs or flashcards from a document."""
     if request.tool not in TOOLS:
         raise HTTPException(400, "Unknown study tool.")
-    collection = get_collection(request.document_id)
+    collection = get_collection(request.document_id, session)
     client = load_client()
     if client is None:
         raise HTTPException(500, "GROQ_API_KEY is missing.")

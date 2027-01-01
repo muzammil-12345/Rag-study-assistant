@@ -14,9 +14,19 @@ type Doc = { id: string; name: string; size: number; chunks: number };
 type Source = { page: number; text: string };
 type Message = { role: "user" | "assistant"; text: string; sources?: Source[] };
 
+function sessionId() {
+  let id = localStorage.getItem("safha-session");
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem("safha-session", id);
+  }
+  return id;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(API + path, init).catch(() => {
-    throw new Error("Cannot reach the backend. Is uvicorn running?");
+  const headers = { ...init?.headers, "X-Session-Id": sessionId() };
+  const response = await fetch(API + path, { ...init, headers }).catch(() => {
+    throw new Error("Cannot reach the server. It may be waking up, try again in a minute.");
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed.");
