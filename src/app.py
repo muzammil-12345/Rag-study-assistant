@@ -1,8 +1,27 @@
+import uuid
+
+import chromadb
 import streamlit as st
 
 from answer import MODEL, SYSTEM_PROMPT, TOP_K, load_client
 from ingest import load_pdf, process_pages
-from search import save_to_database
+
+
+def new_collection(chunks):
+    """Create a private in memory collection for this visitor."""
+    client = chromadb.EphemeralClient()
+    old = st.session_state.get("collection")
+    if old is not None:
+        client.delete_collection(old.name)
+    collection = client.create_collection(
+        f"session_{uuid.uuid4().hex}", metadata={"hnsw:space": "cosine"}
+    )
+    collection.add(
+        ids=[str(c["id"]) for c in chunks],
+        documents=[c["text"] for c in chunks],
+        metadatas=[{"page": c["page"]} for c in chunks],
+    )
+    return collection
 
 
 def build_index(uploaded_file):
@@ -11,7 +30,7 @@ def build_index(uploaded_file):
     chunks = process_pages(load_pdf(uploaded_file))
     if not chunks:
         return None
-    return save_to_database(chunks)
+    return new_collection(chunks)
 
 
 def get_answer(client, collection, question):
