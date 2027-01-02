@@ -12,6 +12,10 @@
 | **MCQs** | **Flashcards** |
 | ![MCQs](assets/Screenshot6.png) | ![Flashcards](assets/Screenshot4.png) |
 
+**Live demo:** [safha-ai.streamlit.app](https://safha-ai.streamlit.app)
+
+The live demo is a lighter Streamlit version (PDF only). The full Next.js and FastAPI version runs locally.
+
 ## Overview
 
 Safha AI is a full stack Retrieval Augmented Generation (RAG) application that helps students study from their own material. Each answer is grounded in the uploaded document and linked to its source, so it can be verified.
